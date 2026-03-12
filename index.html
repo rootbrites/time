@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Time Wheel</title>
+    <style>
+        body {
+            background-color: #000000;
+            color: #ffffff;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            margin: 0;
+            overflow: hidden;
+        }
+
+        #setup-container {
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+            align-items: center;
+            z-index: 10;
+            transition: opacity 0.5s ease;
+        }
+
+        .input-group {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 8px;
+        }
+
+        label {
+            font-size: 14px;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+            color: #888;
+        }
+
+        input {
+            background: transparent;
+            border: 1px solid #333;
+            color: white;
+            padding: 12px 20px;
+            font-size: 24px;
+            font-weight: bold;
+            text-align: center;
+            border-radius: 4px;
+            width: 150px;
+            outline: none;
+        }
+
+        input:focus {
+            border-color: #fff;
+        }
+
+        button {
+            margin-top: 10px;
+            background: white;
+            color: black;
+            border: none;
+            padding: 15px 30px;
+            font-size: 16px;
+            font-weight: bold;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+            border-radius: 4px;
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+
+        button:hover {
+            background: #ccc;
+        }
+
+        /* Wheel Styles */
+        #wheel-container {
+            display: none;
+            position: absolute;
+            height: 300px; /* Show 3 items roughly */
+            width: 100%;
+            overflow: hidden;
+            /* Fades out the top and bottom to look like a cylindrical wheel */
+            -webkit-mask-image: linear-gradient(to bottom, transparent, black 30%, black 70%, transparent);
+            mask-image: linear-gradient(to bottom, transparent, black 30%, black 70%, transparent);
+        }
+
+        #wheel {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            /* The translation will be applied via JS */
+            transform: translateY(0px);
+            /* Add some padding so the first item starts in the middle */
+            padding-top: 100px; 
+            padding-bottom: 100px;
+        }
+
+        .year-item {
+            height: 100px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: 80px;
+            font-weight: bold;
+            line-height: 1;
+            /* Subtle 3D effect optional, but keeping it serious flat is better */
+            color: #ffffff;
+        }
+    </style>
+</head>
+<body>
+
+    <div id="setup-container">
+        <div class="input-group">
+            <label for="startYear">Start Year</label>
+            <input type="number" id="startYear" value="2024">
+        </div>
+        <div class="input-group">
+            <label for="endYear">Destination Year</label>
+            <input type="number" id="endYear" value="1900">
+        </div>
+        <button id="startBtn">Scroll Time</button>
+    </div>
+
+    <div id="wheel-container">
+        <div id="wheel">
+            <!-- Year items will be injected here -->
+        </div>
+    </div>
+
+    <script>
+        const setupContainer = document.getElementById('setup-container');
+        const wheelContainer = document.getElementById('wheel-container');
+        const wheel = document.getElementById('wheel');
+        const startBtn = document.getElementById('startBtn');
+        const startYearInput = document.getElementById('startYear');
+        const endYearInput = document.getElementById('endYear');
+
+        const ITEM_HEIGHT = 100; // Expected height of each .year-item
+
+        startBtn.addEventListener('click', () => {
+            const startYear = parseInt(startYearInput.value, 10);
+            const endYear = parseInt(endYearInput.value, 10);
+
+            if (isNaN(startYear) || isNaN(endYear)) {
+                return;
+            }
+
+            // Hide Setup
+            setupContainer.style.opacity = '0';
+            setTimeout(() => {
+                setupContainer.style.display = 'none';
+                initWheel(startYear, endYear);
+            }, 500);
+        });
+
+        function initWheel(start, end) {
+            wheel.innerHTML = '';
+            wheel.style.transition = 'none';
+            wheel.style.transform = `translateY(0px)`;
+
+            const years = [];
+            if (start > end) {
+                // Scrolling backwards in time
+                for (let y = start; y >= end; y--) {
+                    years.push(y);
+                }
+            } else {
+                // Scrolling forwards in time
+                for (let y = start; y <= end; y++) {
+                    years.push(y);
+                }
+            }
+
+            // Inject DOM elements
+            const fragment = document.createDocumentFragment();
+            years.forEach((yr) => {
+                const div = document.createElement('div');
+                div.className = 'year-item';
+                div.textContent = yr;
+                fragment.appendChild(div);
+            });
+            wheel.appendChild(fragment);
+
+            // Show wheel
+            wheelContainer.style.display = 'block';
+
+            // Calculate animation duration based on distance (min 3s, max 8s)
+            const count = Math.abs(start - end);
+            const duration = Math.min(Math.max(count * 0.05, 3), 8);
+
+            // Trigger reflow
+            void wheel.offsetWidth;
+
+            // Animate
+            const targetY = -(years.length - 1) * ITEM_HEIGHT;
+            
+            // Using a cubic-bezier for a smooth wheel spin start and deceleration
+            wheel.style.transition = `transform ${duration}s cubic-bezier(0.25, 1, 0.5, 1)`;
+            wheel.style.transform = `translateY(${targetY}px)`;
+
+            // Reset after completion
+            setTimeout(() => {
+                setTimeout(() => {
+                    wheelContainer.style.display = 'none';
+                    setupContainer.style.display = 'flex';
+                    // Trigger reflow
+                    void setupContainer.offsetWidth;
+                    setupContainer.style.opacity = '1';
+                }, 2000); // Wait 2 seconds at destination before resetting
+            }, duration * 1000);
+        }
+    </script>
+</body>
+</html>
